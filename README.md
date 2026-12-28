@@ -10,3 +10,6 @@ It works in three kinds of wallpaper, all from the same cloud code:
   3D scenes       a scene with a camera, like A Bugs Life
   flat scenes     a normal 2D scene made of pictures
   web wallpapers  index.html, like Monstropolis, Starcourt and the Clock
+
+The idea for the cloud method comes from the "volumetric clouds" effect seekay shared on Discord, by way of the
+Monstropolis wallpaper.
