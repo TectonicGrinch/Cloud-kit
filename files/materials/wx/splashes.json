@@ -1,0 +1,18 @@
+{
+	"passes": [
+		{
+			"shader": "wx_rain",
+			"blending": "translucent",
+			"cullmode": "nocull",
+			"depthtest": "enabled",
+			"depthwrite": "disabled",
+			"textures": [],
+			"constantshadervalues": {
+				"strength": 1.0
+			},
+			"combos": {
+				"SPLASH": 1
+			}
+		}
+	]
+}

@@ -1,0 +1,99 @@
+{
+	"camera": {
+		"center": "9.360734 12.104528 20.761848",
+		"eye": "10.000000 12.000000 20.000000",
+		"up": "0 1 0"
+	},
+	"general": {
+		"ambientcolor": "0.3 0.3 0.3",
+		"skylightcolor": "0.3 0.3 0.3",
+		"clearcolor": "0.5 0.5 0.5",
+		"clearenabled": true,
+		"bloom": false,
+		"hdr": false,
+		"zoom": 1.0,
+		"fov": 45.0,
+		"nearz": 0.5,
+		"farz": 2000.0,
+		"orthogonalprojection": null
+	},
+	"version": 3,
+	"objects": [
+		{
+			"id": 101,
+			"name": "Weather clouds",
+			"image": "models/util/solidlayer.json",
+			"origin": {
+				"script": "'use strict';\n// THE WEATHER, READY TO USE. add_to_project.py puts this on the layer \"Weather clouds\" and fills in the part between the WEATHER lines.\n// In Wallpaper Engine's editor: click that layer, then the cog next to its origin, \"Edit script\".\n\n// What else should notice the weather. One line per layer: its name, and how clearly it should be seen, 0 to 1 (changes are faded).\n// w = the weather, all 0 to 1: w.soon (rain is coming or here) w.rain w.wet w.wind w.gloom w.flash. t.day = 0 night to 1 day\nconst REACT = {\n\t// 'Birds':     w => w.soon ? 0 : 1,                        // gone before the first drop, back when it is over\n\t// 'Puddles':   w => w.wet,\n\t// 'Dark veil': (w, t) => 0.45 * w.gloom * t.day,           // a black layer over a flat picture, darker with the clouds\n\t// 'Fireflies': (w, t) => t.day < 0.4 && !w.soon ? 1 : 0,\n};\n// Models whose own shader knows about the weather (see shaders/wx_object.h). Their place and size carry the numbers\nconst MODELS = ['Ground'];\nconst FADE = 1.5;                                                         // seconds a layer takes to appear or go\n\n// ===== WEATHER: START =====\n// Decides what the weather does and hands out plain numbers. It draws nothing and knows nothing about the scene, so it works anywhere\n// JavaScript does. Copy everything down to WEATHER: END into a script of your own, or use weather_layer.js, which has it built in.\n//\n//   Weather.set({ mode: 'auto', every: 10, lightning: true });     mode: auto, sunny, cloudy, rain or storm. every: minutes between showers\n//   Weather.wait = true;                                           holds back the first drops, for at most half a minute (ants still out?)\n//   const w = Weather.step(engine.frametime);                      once per frame\n//   Weather.dress(clouds.getEffect(0), day, night);                hands the numbers to the clouds\n//\n//   w.soon    true as soon as animals would notice that rain is coming, until a little after the last drops\n//   w.rain    0 to 1, how hard it rains            w.wet    0 to 1, how wet the ground is; dries slowly afterwards\n//   w.wind    0 to 1, calm to gale                 w.gloom  0 to 1, how dark the clouds make it\n//   w.cover   how much of the sky is cloud         w.flash  0 to 1, lightning at this moment\nconst Weather = (() => {\n\t// what each kind of weather looks like. Change these to taste\n\tconst LOOK = {\n\t\tsunny:  { cover: 0.23, gloom: 0.00, wind: 0.00, rain: 0.00 },\n\t\tcloudy: { cover: 0.38, gloom: 0.26, wind: 0.20, rain: 0.00 },\n\t\train:   { cover: 0.56, gloom: 0.70, wind: 0.42, rain: 0.60 },\n\t\tstorm:  { cover: 0.62, gloom: 1.00, wind: 1.00, rain: 1.00 },\n\t};\n\tconst CALM = 9, GALE = 62;                       // how fast the clouds drift, metres a second\n\tconst SLOW = 0.012, WILD = 0.034;                // how fast their shapes change\n\tconst GATHER = 38, NOTICE = 7, LATE = 30;        // seconds: clouds gather, animals notice, longest wait for them\n\tconst STAY = 24;                                 // seconds after the rain begins to stop (it takes up to 16) until animals trust it\n\tconst RAIN = [90, 190], CLEAR = 40;              // how long it rains, how long it takes to clear up\n\tconst STORMY = 0.35, GREY = 0.25;                // how often rain comes as a storm; how often it is just grey for a while first\n\tconst STRIKES = [5, 15];                         // seconds between two flashes of lightning\n\tconst w = { mode: 'auto', every: 10, lightning: true, wait: false, stage: '', look: 'sunny', soon: false,\n\t\tcover: LOOK.sunny.cover, gloom: 0, wind: 0, rain: 0, wet: 0, flash: 0, strike: [0.2, 0, 0], drift: 0, moved: 0, held: 0, churn: 0 };\n\tconst speed = { cover: 0, gloom: 0, wind: 0 };   // so changes start and end gently\n\tlet left = 0, age = 0, first = true, next = 8, pulses = [];\n\tconst pick = (a, b) => a + Math.random() * (b - a);\n\n\tfunction go(stage, look, seconds) { w.stage = stage; w.look = look; left = seconds; age = 0; }\n\n\tfunction plan() {\n\t\t// auto: fair -> gather -> rain -> clear -> fair, now and then only grey. A fixed choice stops at the stage it asks for\n\t\tif (w.mode === 'auto') {\n\t\t\tif (w.stage === 'fair' || w.stage === 'grey') Math.random() < GREY && w.stage === 'fair' ? go('grey', 'cloudy', pick(50, 110)) : go('gather', Math.random() < STORMY ? 'storm' : 'rain', GATHER);\n\t\t\telse if (w.stage === 'gather') go('rain', w.look, pick(RAIN[0], RAIN[1]));\n\t\t\telse if (w.stage === 'rain') go('clear', 'cloudy', CLEAR);\n\t\t\telse go('fair', 'sunny', pick(0.7, 1.3) * w.every * 60);\n\t\t} else if (w.mode === 'rain' || w.mode === 'storm') {\n\t\t\tif (w.stage === 'gather' || w.stage === 'rain') go('rain', w.mode, Infinity);\n\t\t\telse go('gather', w.mode, GATHER);\n\t\t} else go(w.mode === 'cloudy' ? 'grey' : 'fair', w.mode === 'cloudy' ? 'cloudy' : 'sunny', Infinity);\n\t}\n\n\tw.set = o => {\n\t\tif (o.every !== undefined) w.every = Math.max(1, Number(o.every) || 10);\n\t\tif (o.lightning !== undefined) w.lightning = !!o.lightning;\n\t\tif (o.mode === undefined || String(o.mode) === w.mode) return;\n\t\tw.mode = String(o.mode);\n\t\tif (first) return;\n\t\tif (w.mode === 'auto') { if (w.stage === 'rain') left = pick(20, 60); else go('fair', 'sunny', pick(0.4, 0.8) * w.every * 60); }\n\t\telse if (w.stage === 'rain' && w.mode !== 'rain' && w.mode !== 'storm') { go('clear', 'cloudy', CLEAR * 0.6); }\n\t\telse plan();\n\t};\n\n\tfunction start() {\n\t\t// straight into the weather that was chosen, without the build-up\n\t\tif (w.mode === 'auto') go('fair', 'sunny', pick(0.35, 0.8) * w.every * 60);\n\t\telse { plan(); if (w.stage === 'gather') plan(); }\n\t\tconst l = LOOK[w.look];\n\t\tw.cover = l.cover; w.gloom = l.gloom; w.wind = l.wind;\n\t\tw.rain = w.stage === 'rain' ? l.rain : 0;\n\t\tw.wet = w.rain > 0 ? 1 : 0;\n\t\tw.drift = 3600; w.churn = 4.8;\n\t}\n\n\tfunction ease(name, to, seconds, dt) {           // a spring that never overshoots, for any length of frame\n\t\tconst k = 2 / seconds, d = w[name] - to, q = (speed[name] + k * d) * dt, e = Math.exp(-k * dt);\n\t\tw[name] = to + (d + q) * e;\n\t\tspeed[name] = (speed[name] - k * q) * e;\n\t\tif (Math.abs(w[name] - to) < 0.0004 && Math.abs(speed[name]) < 0.0004) { w[name] = to; speed[name] = 0; }\n\t}\n\n\tfunction thunder(dt) {\n\t\t// never more than three flashes a second. Most light up a cloud from inside, some show the bolt\n\t\tif (w.stage === 'rain' && w.look === 'storm' && w.lightning && w.rain > 0.5) next -= dt;\n\t\telse next = Math.max(next, 3);\n\t\tif (next <= 0) {\n\t\t\tnext = pick(STRIKES[0], STRIKES[1]);\n\t\t\tw.strike = [pick(-0.6, 0.6), Math.random(), Math.random() < 0.45 ? 1 : 0];\n\t\t\tpulses = [{ t: 0, p: pick(0.75, 1) }];\n\t\t\tif (Math.random() < 0.6) pulses.push({ t: -pick(0.36, 0.5), p: pick(0.45, 0.8) });\n\t\t}\n\t\tw.flash = 0;\n\t\tpulses.forEach(p => { p.t += dt; if (p.t > 0) w.flash = Math.max(w.flash, p.p * Math.min(1, p.t / 0.04) * Math.exp(-Math.max(0, p.t - 0.04) / 0.16)); });\n\t\tpulses = pulses.filter(p => p.t < 1.2);\n\t\tif (w.flash < 0.004) w.flash = 0;\n\t}\n\n\tw.step = dt => {\n\t\tdt = Math.min(Math.max(Number(dt) || 0, 0), 0.5);\n\t\tif (first) { start(); first = false; }\n\t\tleft -= dt;\n\t\tage += dt;\n\t\tif (left <= 0 && !(w.stage === 'gather' && w.wait && left > -LATE)) plan();\n\t\tw.soon = (w.stage === 'gather' && age > NOTICE) || w.stage === 'rain' || (w.stage === 'clear' && age < STAY);\n\t\tconst l = LOOK[w.look], raining = w.stage === 'rain';\n\t\t// while clouds gather it only gets nearly as bad as it will be: the rest comes with the rain\n\t\tconst near = w.stage === 'gather' ? 0.82 : 1;\n\t\tease('cover', l.cover, 13, dt);\n\t\tease('gloom', l.gloom * near, 13, dt);\n\t\tease('wind', l.wind * near, 9, dt);\n\t\tconst want = raining ? l.rain : 0;\n\t\tw.rain += Math.min(dt / 11, Math.max(-dt / 16, want - w.rain));\n\t\tw.wet = Math.min(1, Math.max(0, w.wet + dt * (w.rain > 0.05 ? w.rain / 14 : -1 / 80)));\n\t\tthunder(dt);\n\t\t// the clouds move on by at least a metre at a time; what is still held back is only shown (wx_clouds_show)\n\t\tw.held += dt * (CALM + (GALE - CALM) * w.wind);\n\t\tw.moved = w.held >= 1 ? w.held : 0;\n\t\tw.drift += w.moved;\n\t\tif (w.moved) w.held = 0;\n\t\tw.churn += dt * (SLOW + (WILD - SLOW) * w.wind);\n\t\tif (TESTWEATHER) Object.assign(w, TESTWEATHER);\n\t\treturn w;\n\t};\n\n\t// gloom, wind and lightning in a single number, for a model's depth scale: the only way to tell a model's shader (see wx_object.h)\n\tw.pack = () => 1 + (Math.round(w.gloom * 255) + 256 * Math.round(w.wind * 255) + 65536 * Math.round(w.flash * 31)) / 2097152;\n\n\tw.dress = (effect, day, night) => {\n\t\tif (!effect) return;\n\t\tconst s = (n, v) => effect.setMaterialProperty(n, v);\n\t\ts('day', day);\n\t\ts('night', night);\n\t\t['cover', 'gloom', 'rain', 'flash', 'drift', 'held', 'churn'].forEach(n => s(n, w[n]));\n\t\ts('step', w.moved);\n\t\ts('strike', w.strike[0]);\n\t\ts('shape', w.strike[1]);\n\t\ts('bolt', w.strike[2]);\n\t};\n\treturn w;\n})();\nconst TESTWEATHER = /*TESTWEATHER*/null;\n// ===== WEATHER: END =====\n\nlet mode = 'clock', minutes = 12, hour = 12, clock = -1, day = 1, first = true;\nlet clouds = null, drops = [], others = [], models = [];\nconst clamp = x => Math.min(1, Math.max(0, x));\nconst mod = (a, b) => ((a % b) + b) % b;\n\nexport function applyUserProperties(p) {\n\tif (p.timemode !== undefined) mode = String(p.timemode);\n\tif (p.daylength !== undefined) minutes = Math.max(2, Number(p.daylength) || 12);\n\tif (p.hour !== undefined) hour = Number(p.hour) || 0;\n\tWeather.set({ mode: p.weather, every: p.rainevery, lightning: p.lightning });\n}\n\nexport function init(value) {\n\tclouds = thisLayer.getEffect(0);\n\tdrops = ['Weather rain', 'Weather splashes'].map(n => thisScene.getLayer(n)).filter(l => l);\n\tothers = Object.keys(REACT).map(n => ({ layer: thisScene.getLayer(n), want: REACT[n], a: -1 })).filter(o => o.layer);\n\tmodels = MODELS.map(n => thisScene.getLayer(n)).filter(l => l);\n\tapplyUserProperties(engine.userProperties || {});\n\treturn value;\n}\n\n// how light it is, and how far the night has got (that is where the moon stands)\nfunction time(dt) {\n\tlet c, all = 86400, light = 13 * 3600, dusk = 3000;                    // by the clock: day from 6:30 to 19:30\n\tif (mode === 'loop') {\n\t\tall = minutes * 60; light = 0.60 * all; dusk = 0.10 * all;\n\t\tclock = clock < 0 ? 0.13 * all : mod(clock + dt, all);\n\t\tc = clock;\n\t} else c = mod((mode === 'hour' ? hour * 3600 : engine.timeOfDay * 86400) - 6.5 * 3600, all);\n\tconst early = c > all - dusk ? c - all : c;\n\treturn { day: clamp(Math.min((early + dusk / 2) / dusk, (light + dusk / 2 - early) / dusk)), night: c > light - dusk ? clamp((c - light) / (all - light)) : 1 };\n}\n\nexport function update(value) {\n\tconst dt = Math.min(engine.frametime, 0.5);\n\tconst t = time(dt);\n\tday = first ? t.day : day + Math.min(dt * 0.4, Math.max(-dt * 0.4, t.day - day));\n\tt.day = day;\n\tconst w = Weather.step(dt);\n\tWeather.dress(clouds, day, t.night);\n\tdrops.forEach(l => {\n\t\tif (l.visible !== w.rain > 0) l.visible = w.rain > 0;               // costs nothing while it is dry\n\t\tif (w.rain > 0) { l.origin = new Vec3(day, w.gloom, w.rain); l.scale = new Vec3(1 + w.wind, 1 + w.flash, 1); }\n\t});\n\tmodels.forEach(l => { l.origin = new Vec3(day, w.wet, w.rain); l.scale = new Vec3(1, 1, w.pack()); });\n\tothers.forEach(o => {\n\t\tconst want = clamp(Number(o.want(w, t)) || 0);\n\t\tconst a = o.a < 0 ? want : o.a + Math.min(dt / FADE, Math.max(-dt / FADE, want - o.a));\n\t\tif (a === o.a) return;\n\t\to.a = a;\n\t\to.layer.alpha = a;\n\t\tif (o.layer.visible !== a > 0) o.layer.visible = a > 0;\n\t});\n\tfirst = false;\n\treturn value;\n}\n",
+				"value": "-481.56905 216.28038 605.82953"
+			},
+			"size": "1970.00000 558.00000",
+			"scale": "0.82830 0.82830 1.00000",
+			"angles": "0.00000 2.44346 0.00000",
+			"color": "1.00000 1.00000 1.00000",
+			"alpha": 1.0,
+			"castshadow": false,
+			"visible": true,
+			"effects": [
+				{
+					"id": 102,
+					"file": "effects/wx_clouds/effect.json",
+					"visible": true,
+					"passes": [
+						{
+							"id": 103,
+							"constantshadervalues": {
+								"view": "0.00000 0.26712 2.13372 0.60424",
+								"size": "1970.00000 558.00000",
+								"lens": 0.4355
+							}
+						},
+						{
+							"id": 104,
+							"constantshadervalues": {
+								"view": "0.00000 0.26712 2.13372 0.60424",
+								"size": "1970.00000 558.00000"
+							}
+						},
+						{
+							"id": 105,
+							"constantshadervalues": {
+								"view": "0.00000 0.26712 2.13372 0.60424",
+								"size": "1970.00000 558.00000"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": 20,
+			"name": "Ground",
+			"model": "models/wx/ground.mdl",
+			"origin": "1 0 0",
+			"angles": "0 0 0",
+			"scale": "1 1 1",
+			"castshadow": false
+		},
+		{
+			"id": 106,
+			"name": "Weather rain",
+			"model": "models/wx/rain.mdl",
+			"origin": "1.00000 0.00000 0.00000",
+			"angles": "0.00000 2.44346 0.00000",
+			"scale": "1.00000 1.00000 1.00000",
+			"castshadow": false,
+			"visible": true
+		},
+		{
+			"id": 107,
+			"name": "Weather splashes",
+			"model": "models/wx/splashes.mdl",
+			"origin": "1.00000 0.00000 0.00000",
+			"angles": "0.00000 0.00000 0.00000",
+			"scale": "1.00000 1.00000 1.00000",
+			"castshadow": false,
+			"visible": true
+		}
+	]
+}

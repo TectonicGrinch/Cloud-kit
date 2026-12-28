@@ -1,0 +1,83 @@
+{
+	"version": 1,
+	"replacementkey": "wx_clouds",
+	"name": "Weather clouds",
+	"description": "Volumetric clouds with wind, rain, storms, day and night",
+	"group": "enhance",
+	"passes": [
+		{
+			"material": "materials/effects/wx_clouds.json",
+			"target": "_rt_WxPart",
+			"bind": [
+				{
+					"name": "previous",
+					"index": 0
+				}
+			]
+		},
+		{
+			"material": "materials/effects/wx_clouds_join.json",
+			"target": "_rt_WxNow",
+			"bind": [
+				{
+					"name": "_rt_WxPart",
+					"index": 0
+				},
+				{
+					"name": "_rt_WxOld",
+					"index": 1
+				}
+			]
+		},
+		{
+			"command": "copy",
+			"target": "_rt_WxOld",
+			"source": "_rt_WxNow"
+		},
+		{
+			"material": "materials/effects/wx_clouds_show.json",
+			"bind": [
+				{
+					"name": "_rt_WxNow",
+					"index": 0
+				},
+				{
+					"name": "_rt_WxPart",
+					"index": 1
+				}
+			]
+		}
+	],
+	"fbos": [
+		{
+			"name": "_rt_WxPart",
+			"scale": 2,
+			"format": "rgba8888",
+			"unique": true
+		},
+		{
+			"name": "_rt_WxNow",
+			"scale": 1,
+			"format": "rgba8888",
+			"unique": true
+		},
+		{
+			"name": "_rt_WxOld",
+			"scale": 1,
+			"format": "rgba8888",
+			"clear": "0 0 0 0",
+			"unique": true
+		}
+	],
+	"dependencies": [
+		"materials/effects/wx_clouds.json",
+		"materials/effects/wx_clouds_join.json",
+		"materials/effects/wx_clouds_show.json",
+		"shaders/effects/wx_clouds.frag",
+		"shaders/effects/wx_clouds.vert",
+		"shaders/effects/wx_clouds_join.frag",
+		"shaders/effects/wx_clouds_join.vert",
+		"shaders/effects/wx_clouds_show.frag",
+		"shaders/effects/wx_clouds_show.vert"
+	]
+}

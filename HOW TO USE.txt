@@ -1,0 +1,207 @@
+CLOUD KIT
+=========
+
+A living sky for any Wallpaper Engine project: real 3D clouds, sunshine, grey days, rain, thunderstorms with
+lightning, sunset, stars and a moon. The weather changes by itself, and everything else in your wallpaper can
+notice it, even before the rain starts.
+
+It works in three kinds of wallpaper, all from the same cloud code:
+
+  3D scenes       a scene with a camera, like A Buggy World
+  flat scenes     a normal 2D scene made of pictures
+  web wallpapers  index.html, like Monstropolis, Starcourt and the Clock
+
+
+QUICK START
+-----------
+
+  1. Close the project in Wallpaper Engine's editor if it is open.
+  2. Drop the project's folder onto "Add weather to a wallpaper.bat".
+     Or just double-click it: it lists your wallpapers and asks for a number.
+  3. Open the wallpaper. The new choices are in its panel on the right:
+     Time of day, Weather, Minutes between showers, Lightning in storms.
+
+What it changes is saved first, next to the original: "scene before weather.json" and so on. To undo everything,
+put those back under their old names. Running it again later updates a project and keeps your own changes to the
+script.
+
+It needs Python. The one inside Blender is found by itself, so on this PC nothing has to be installed.
+
+Have a look first:  Demo\project.json   opens in Wallpaper Engine (drag it onto the window)
+                    web\demo.html       opens in a browser, with buttons for the weather and the hour
+
+
+WHAT GOES WHERE
+---------------
+
+  3D scene     The sky goes behind everything, exactly where the camera looks. Nothing to set.
+
+  Flat scene   The sky is the rearmost layer. Your own picture has to be see-through where the sky should be
+               (cut the sky out of it and save it as PNG). Where the horizon is, as a part of the picture's height:
+                   "Add weather to a wallpaper.bat" "C:\my project" --horizon 0.35
+
+  Web page     A folder "weather" is added, and three lines right after <body>. The sky is drawn behind the page,
+               the rain in front of it. The page's own background has to be see-through. A page that fills
+               everything with its own 3D picture (Monstropolis does) covers the sky: use sky.canvas there, see
+               WEB PAGES below.
+
+
+MAKING OTHER THINGS REACT
+-------------------------
+
+This is the part to play with. The weather hands out plain numbers, all from 0 to 1:
+
+  w.soon     true as soon as an animal would notice: about 7 seconds after clouds start to close in, and at least
+             half a minute before the first drop. Stays true until a little after the last one
+  w.rain     how hard it rains
+  w.wet      how wet the ground is. Dries slowly, long after the rain
+  w.wind     calm to gale
+  w.gloom    how dark the clouds make it. 0.26 cloudy, 0.7 rain, 1 thunderstorm
+  w.flash    lightning, this very moment
+  t.day      0 night, 0.5 sunset, 1 day
+
+SCENES. In the editor click the layer "Weather clouds", then the cog next to its origin, then "Edit script".
+At the top there is a list. One line for each layer that should react: its name, and how clearly it is seen.
+
+  const REACT = {
+      'Birds':     w => w.soon ? 0 : 1,                    // gone before the rain, back when it is over
+      'Puddles':   w => w.wet,                             // appear in the rain, dry up slowly
+      'Umbrellas': w => w.rain > 0.1 ? 1 : 0,
+      'Dark veil': (w, t) => 0.45 * w.gloom * t.day,       // a black layer over a flat picture: it darkens with the clouds
+      'Fireflies': (w, t) => t.day < 0.4 && !w.soon ? 1 : 0,
+  };
+
+Changes are faded, and a layer that cannot be seen is switched off and costs nothing.
+
+If something needs time to get home before the rain (the ants do), write this in the script's update, before
+Weather.step:       Weather.wait = somebodyIsStillOut;
+The first drop then waits, for at most half a minute.
+
+3D MODELS that should get dark, wet and lit by lightning need a shader that knows about it. Copy the lines you need
+from files\shaders\wx_ground.frag, and put the model's name into MODELS at the top of the same script. A script
+cannot give numbers to a model, so they travel in the model's place and size: use those for nothing else.
+
+WEB PAGES. The same numbers arrive with every picture:
+
+  const sky = WeatherSky({
+      horizon: 0.25,
+      onframe: (w, t) => {
+          document.getElementById('birds').style.opacity = w.soon ? 0 : 1;
+          document.getElementById('town').style.filter = 'brightness(' + (1 - 0.5 * w.gloom) + ')';
+      }
+  });
+
+
+CHANGING THE WEATHER ITSELF
+---------------------------
+
+Everything is at the top of the weather part of the script (scripts\weather.js), in words:
+
+  LOOK             what sunny, cloudy, rain and storm look like: how much cloud, how dark, how windy, how much rain.
+                   Fewer clouds on a sunny day: make sunny's cover smaller (0.15). An overcast one: 0.45
+  CALM, GALE       how fast the clouds drift in calm air and in a storm, metres a second. They speed up with the wind
+  SLOW, WILD       how fast their shapes change
+  GATHER           seconds the clouds take to close in before it rains
+  NOTICE           when animals notice, STAY when they trust it again
+  RAIN, CLEAR      how long a shower lasts, how long it takes to clear up
+  STORMY           how many showers come as a thunderstorm (0.35 = about one in three)
+  STRIKES          seconds between two flashes of lightning. Never more than three flashes a second: more can be
+                   dangerous for people with epilepsy, so please leave the short pause in thunder() as it is
+
+Colours are all in files\shaders\wx_palette.h, night, sunset and noon next to each other. WX_STORM there is how much
+darker a thunderstorm is than plain rain.
+Rain:   files\shaders\wx_rain.vert   air (how far it reaches), fall (speed), long and wide (the streaks)
+        files\materials\wx\rain.json strength (how clearly it is seen: 0.5 fainter, 2 stronger)
+Moon:   files\shaders\wx_moon.h      where it goes and how big it is
+No stars and moon: in scene.json, last pass of the effect wx_clouds, add  "combos": {"NIGHT": 0}
+
+After changing files in this kit: scenes get them by running the .bat again. For web pages first run
+scripts\build_web.py, then the .bat.
+
+
+WEB PAGES: EVERYTHING THAT CAN BE SET
+-------------------------------------
+
+  canvas       draw on a canvas of your own instead of a new one behind the page
+  horizon      how high up the picture the horizon is, 0 to 1
+  lens         how much sky fits into the picture. Smaller = closer. 0.62
+  detail       how finely the clouds are worked out. 1, lighter 0.7, finer 1.4
+  rain         'front', 'back' or false
+  time         'clock', 'loop' or an hour like 21.5
+  loopMinutes  how long a whole day takes with 'loop'
+  mode         'auto', 'sunny', 'cloudy', 'rain', 'storm'
+  every        minutes between showers
+  lightning    true or false
+  night        stars and moon, true or false
+  fps          at most so many pictures a second, 0 = no limit. Wallpaper Engine's own limit is used by itself
+
+  sky.weather.set({ mode: 'storm' })     change the weather while it runs
+  sky.canvas                             the finished sky, for example as a background in three.js:
+                                         scene.background = new THREE.CanvasTexture(sky.canvas), and set
+                                         scene.background.needsUpdate = true with every picture
+  sky.stop()                             takes it away again
+
+
+SPLASHES ON THE GROUND (3D scenes)
+----------------------------------
+
+Splashes have to know the ground. With models in scene coordinates, written like the ones here (Terrain\scripts\
+wefiles.py):
+
+  python scripts\make_rain.py splashes "C:\my project\models\wx\splashes.mdl" 0,2,10 2600 ground.mdl rocks.mdl
+
+0,2,10 is where the camera is. Then run the .bat again, it adds the layer.
+
+
+WHAT IT COSTS, AND WHY IT IS LIGHT
+----------------------------------
+
+Measured on this PC (RTX 4070 SUPER, 3440 x 1440, Wallpaper Engine set to 20 pictures a second). The number is percent
+of the graphics card in use x its clock speed in GHz; all of this card would be about 310.
+
+                                  sunny       thunderstorm     graphics memory
+  3D scene (Demo)                 1.8         2.5              94 MB
+  flat scene                      1.4         1.8              89 MB
+  A Buggy World, all of it        4.0         3.9              326 MB
+
+More pictures a second cost more in the same measure: at 60 it is about three times as much. The web version was
+only looked at, not measured.
+
+  - Only every fourth point of the clouds is worked out for each picture. The rest is carried along with the wind from
+    the picture before, so it stays sharp and smooth even in a gale.
+  - The puffs come from two ready-made pictures instead of being calculated.
+  - Where a cloud cannot be, the search stops early. In a thunderstorm no sunlight is traced: none gets through.
+  - Rain and splashes are switched off while it is dry. The falling is done by the graphics card, not by a script.
+  - Sky beside a narrow screen is skipped. In your own 3D scene you can also skip what always hides behind trees and hills:
+    a small black and white picture as fourth texture of the first pass, and "combos": {"MASK": 1}. Terrain\scripts\
+    trim.py makes such a picture for A Buggy World (cloud_mask).
+  - Lighter still:   "Add weather to a wallpaper.bat" "C:\my project" --detail 0.7
+
+
+GOOD TO KNOW ABOUT WALLPAPER ENGINE
+-----------------------------------
+
+  - If a layer disappears, look at the end of wallpaper_engine\log.txt: mistakes in shaders are listed there.
+  - A "return" in the middle of a shader's main makes it fail. Use if and else.
+  - "varying" lines must stand in the shader file itself. In a file it includes they are ignored.
+  - setMaterialProperty takes single numbers from a script. Three at once did not arrive.
+  - Workshop wallpapers of other people are packed and cannot be changed this way.
+  - The horizon must be in the picture or below it. A camera that looks more than 75 degrees up is refused.
+
+
+WHAT IS IN HERE
+---------------
+
+  Add weather to a wallpaper.bat    the starter
+  Demo\                             a small 3D scene with everything in it, made by scripts\make_demo.py
+  web\weather.js, web\demo.html     the version for web pages, made by scripts\build_web.py
+  files\                            what a scene gets: effect, materials, models, shaders
+  scripts\weather.js                decides what the weather does. Draws nothing, works anywhere
+  scripts\weather_layer.js          the ready-made script for scenes, with REACT and MODELS
+  scripts\weather_web.js            the same for web pages
+  scripts\add_to_project.py         puts it all into a project
+  scripts\make_noise.py             makes the two cloud pictures
+  scripts\make_rain.py              makes drops and splashes
+
+The idea for the cloud method comes from the "volumetric clouds" effect seekay shared on Discord, by way of the
+Monstropolis wallpaper.

@@ -1,0 +1,110 @@
+{
+	"type": "scene",
+	"file": "scene.json",
+	"title": "Weather demo",
+	"tags": [
+		"Nature"
+	],
+	"general": {
+		"properties": {
+			"timemode": {
+				"order": 101,
+				"index": 101,
+				"text": "Time of day",
+				"type": "combo",
+				"value": "loop",
+				"options": [
+					{
+						"label": "Follow my PC clock",
+						"value": "clock"
+					},
+					{
+						"label": "Day and night loop",
+						"value": "loop"
+					},
+					{
+						"label": "Stay at one hour",
+						"value": "hour"
+					}
+				]
+			},
+			"daylength": {
+				"order": 102,
+				"index": 102,
+				"text": "Length of one full day (minutes)",
+				"type": "slider",
+				"value": 12,
+				"min": 6,
+				"max": 60,
+				"step": 1,
+				"fraction": false,
+				"editable": true,
+				"condition": "timemode.value == 'loop'"
+			},
+			"hour": {
+				"order": 103,
+				"index": 103,
+				"text": "Hour",
+				"type": "slider",
+				"value": 12,
+				"min": 0,
+				"max": 24,
+				"step": 0.25,
+				"precision": 2,
+				"fraction": true,
+				"editable": true,
+				"condition": "timemode.value == 'hour'"
+			},
+			"weather": {
+				"order": 104,
+				"index": 104,
+				"text": "Weather",
+				"type": "combo",
+				"value": "auto",
+				"options": [
+					{
+						"label": "Changes by itself",
+						"value": "auto"
+					},
+					{
+						"label": "Always sunny",
+						"value": "sunny"
+					},
+					{
+						"label": "Cloudy",
+						"value": "cloudy"
+					},
+					{
+						"label": "Rain",
+						"value": "rain"
+					},
+					{
+						"label": "Thunderstorm",
+						"value": "storm"
+					}
+				]
+			},
+			"rainevery": {
+				"order": 105,
+				"index": 105,
+				"text": "Minutes between showers",
+				"type": "slider",
+				"value": 12,
+				"min": 2,
+				"max": 60,
+				"step": 1,
+				"fraction": false,
+				"editable": true,
+				"condition": "weather.value == 'auto'"
+			},
+			"lightning": {
+				"order": 106,
+				"index": 106,
+				"text": "Lightning in storms",
+				"type": "bool",
+				"value": true,
+				"condition": "weather.value == 'auto' || weather.value == 'storm'"
+			}
+		}
+	}
+}

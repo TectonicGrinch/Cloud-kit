@@ -1,0 +1,16 @@
+{
+	"passes": [
+		{
+			"shader": "wx_ground",
+			"blending": "normal",
+			"cullmode": "nocull",
+			"depthtest": "enabled",
+			"depthwrite": "enabled",
+			"textures": [
+				"wx/cloud_noise"
+			],
+			"constantshadervalues": {},
+			"combos": {}
+		}
+	]
+}
